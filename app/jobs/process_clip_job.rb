@@ -2,6 +2,8 @@ require 'yt_dlp'
 require 'terrapin'
 require 'whispercpp'
 
+require 'rllama'
+
 class ProcessClipJob < ApplicationJob
   queue_as :default
 
@@ -30,6 +32,18 @@ class ProcessClipJob < ApplicationJob
     end
 
     clip.update(status: "transcribed")
+
+    # Analyze transcript with LLM
+    transcript = File.read(transcript_path)
+    prompt = "A seguir está a transcrição de um vídeo. Identifique as 3 partes mais interessantes e que fariam bons clipes para redes sociais. Para cada parte, forneça o tempo de início e fim no formato [HH:MM:SS.MS --> HH:MM:SS.MS].\n\n#{transcript}"
+
+    llm_model_path = "vendor/models/phi-2.Q2_K.gguf"
+    llm = Rllama::Llama.new(llm_model_path)
+    llm_result = llm.completion(prompt)
+
+    Rails.logger.info "LLM result for clip #{clip.id}: #{llm_result}"
+
+    clip.update(status: "analyzed")
   rescue => e
     clip.update(status: "failed")
     Rails.logger.error "Failed to process clip #{clip.id}: #{e.message}"
