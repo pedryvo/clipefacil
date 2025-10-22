@@ -1,10 +1,15 @@
 <p style="color: green"><%= notice %></p>
 
-<%= render @clip %>
+<div>
+  <p><strong>URL Original:</strong> <%= @clip.original_url %></p>
+  <p><strong>Status:</strong> <%= @clip.status %></p>
+  <p><strong>Título:</strong> <%= @clip.title %></p>
+</div>
 
 <div>
-  <%= link_to "Edit this clip", edit_clip_path(@clip) %> |
-  <%= link_to "Back to clips", clips_path %>
+  <%= link_to "Editar este clipe", edit_clip_path(@clip) %> |
+  <%= link_to "Voltar para clipes", clips_path %>
 
-  <%= button_to "Destroy this clip", @clip, method: :delete %>
+  <%= button_to "Excluir este clipe", @clip, method: :delete, style: "display: inline-block; margin-left: 1rem;" %>
 </div>
+

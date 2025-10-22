@@ -22,10 +22,11 @@ class ClipsController < ApplicationController
   # POST /clips or /clips.json
   def create
     @clip = Clip.new(clip_params)
+    @clip.status = "pending"
 
     respond_to do |format|
       if @clip.save
-        format.html { redirect_to @clip, notice: "Clip was successfully created." }
+        format.html { redirect_to clips_path, notice: "Clipe foi criado e está na fila para processamento." }
         format.json { render :show, status: :created, location: @clip }
       else
         format.html { render :new, status: :unprocessable_entity }
@@ -65,6 +66,6 @@ class ClipsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def clip_params
-      params.expect(clip: [ :original_url, :status, :title ])
+      params.require(:clip).permit(:original_url)
     end
 end

@@ -1,16 +1,31 @@
 <p style="color: green"><%= notice %></p>
 
-<% content_for :title, "Clips" %>
+<% content_for :title, "Meus Clipes" %>
 
-<h1>Clips</h1>
-
-<div id="clips">
-  <% @clips.each do |clip| %>
-    <%= render clip %>
-    <p>
-      <%= link_to "Show this clip", clip %>
-    </p>
-  <% end %>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+  <h1>Meus Clipes</h1>
+  <%= link_to "Criar Novo Clipe", new_clip_path, style: "text-decoration: none; background-color: #007bff; color: white; padding: 0.5rem 1rem; border-radius: 0.25rem;" %>
 </div>
 
-<%= link_to "New clip", new_clip_path %>
+<table style="width: 100%; border-collapse: collapse;">
+  <thead>
+    <tr style="background-color: #f2f2f2;">
+      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">URL Original</th>
+      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Status</th>
+      <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Ações</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @clips.each do |clip| %>
+      <tr>
+        <td style="padding: 8px; border: 1px solid #ddd;"><%= clip.original_url %></td>
+        <td style="padding: 8px; border: 1px solid #ddd;"><%= clip.status %></td>
+        <td style="padding: 8px; border: 1px solid #ddd;">
+          <%= link_to "Editar", edit_clip_path(clip) %> |
+          <%= link_to "Excluir", clip, data: { turbo_method: :delete, turbo_confirm: "Você tem certeza?" } %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+

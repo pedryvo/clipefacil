@@ -1,7 +1,7 @@
 <%= form_with(model: clip) do |form| %>
   <% if clip.errors.any? %>
     <div style="color: red">
-      <h2><%= pluralize(clip.errors.count, "error") %> prohibited this clip from being saved:</h2>
+      <h2><%= pluralize(clip.errors.count, "erro") %> impediu que este clipe fosse salvo:</h2>
 
       <ul>
         <% clip.errors.each do |error| %>
@@ -12,21 +12,11 @@
   <% end %>
 
   <div>
-    <%= form.label :original_url, style: "display: block" %>
-    <%= form.text_field :original_url %>
+    <%= form.label :original_url, "URL do vídeo (YouTube ou Twitch)", style: "display: block" %>
+    <%= form.text_field :original_url, placeholder: "https://www.youtube.com/watch?v=..." %>
   </div>
 
-  <div>
-    <%= form.label :status, style: "display: block" %>
-    <%= form.text_field :status %>
-  </div>
-
-  <div>
-    <%= form.label :title, style: "display: block" %>
-    <%= form.text_field :title %>
-  </div>
-
-  <div>
-    <%= form.submit %>
+  <div style="margin-top: 1rem;">
+    <%= form.submit "Criar Clipe" %>
   </div>
 <% end %>
