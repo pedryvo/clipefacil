@@ -1,6 +1,9 @@
 <p style="color: green"><%= notice %></p>
 
 <% content_for :title, "Meus Clipes" %>
+<% if @clips.any? { |c| ["pending", "processing"].include?(c.status) } %>
+  <meta http-equiv="refresh" content="5">
+<% end %>
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
   <h1>Meus Clipes</h1>
