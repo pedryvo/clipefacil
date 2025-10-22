@@ -26,6 +26,7 @@ class ClipsController < ApplicationController
 
     respond_to do |format|
       if @clip.save
+        ProcessClipJob.perform_later(@clip)
         format.html { redirect_to clips_path, notice: "Clipe foi criado e está na fila para processamento." }
         format.json { render :show, status: :created, location: @clip }
       else
