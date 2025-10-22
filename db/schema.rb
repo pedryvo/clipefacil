@@ -10,10 +10,12 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_22_230352) do
+ActiveRecord::Schema[8.1].define(version: 2025_10_22_231801) do
   create_table "clips", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.string "end_time"
     t.string "original_url"
+    t.string "start_time"
     t.string "status"
     t.string "title"
     t.datetime "updated_at", null: false
