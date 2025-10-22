@@ -67,6 +67,6 @@ class ClipsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def clip_params
-      params.require(:clip).permit(:original_url)
+      params.require(:clip).permit(:original_url, :start_time, :end_time)
     end
 end

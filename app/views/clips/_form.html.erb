@@ -17,6 +17,16 @@
   </div>
 
   <div style="margin-top: 1rem;">
+    <%= form.label :start_time, "Tempo de início", style: "display: block" %>
+    <%= form.text_field :start_time, placeholder: "00:01:30" %>
+  </div>
+
+  <div style="margin-top: 1rem;">
+    <%= form.label :end_time, "Tempo de fim", style: "display: block" %>
+    <%= form.text_field :end_time, placeholder: "00:02:00" %>
+  </div>
+
+  <div style="margin-top: 1rem;">
     <%= form.submit "Criar Clipe" %>
   </div>
 <% end %>
