@@ -13,7 +13,7 @@ class ProcessClipJob < ApplicationJob
     # Download video
     video = YtDlp::Video.new(clip.original_url)
     downloaded_file_path = video.download(path: "tmp/downloads")
-    clip.update(title: video.title, status: "downloaded")
+    clip.update(title: video.title, status: "downloaded", downloaded_video_path: downloaded_file_path)
 
     # Extract audio
     audio_path = "tmp/downloads/audio-#{clip.id}.wav"
@@ -41,9 +41,7 @@ class ProcessClipJob < ApplicationJob
     llm = Rllama::Llama.new(llm_model_path)
     llm_result = llm.completion(prompt)
 
-    Rails.logger.info "LLM result for clip #{clip.id}: #{llm_result}"
-
-    clip.update(status: "analyzed")
+    Rails.logger.info \"LLM result for clip #{clip.id}: #{llm_result}\"\n\n    # Parse LLM output and create sub-clips\n    llm_result.scan(/\[(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) --> (\\d{2}:\\d{2}:\\d{2}\\.\\d{3})\]/).each do |start_time, end_time|\n      sub_clip = Clip.create!(\n        parent_clip_id: clip.id,\n        original_url: clip.original_url,\n        start_time: start_time,\n        end_time: end_time,\n        status: \"pending\"\n      )\n      CreateClipJob.perform_later(sub_clip)\n    end\n\n    clip.update(status: \"analyzed\")
   rescue => e
     clip.update(status: "failed")
     Rails.logger.error "Failed to process clip #{clip.id}: #{e.message}"
