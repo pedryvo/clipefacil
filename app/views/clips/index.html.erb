@@ -35,16 +35,25 @@
       <% if clip.sub_clips.any? %>
         <tr>
           <td colspan="5" style="padding: 0; border: 0;">
+            <div style="background-color: #f8f9fa; padding: 0.5rem; border-left: 4px solid #007bff;">
+              <strong style="color: #007bff;">Sub-clips gerados:</strong>
+            </div>
             <table style="width: 100%; border-collapse: collapse; background-color: #f9f9f9;">
               <tbody>
                 <% clip.sub_clips.each do |sub_clip| %>
                   <tr>
-                    <td style="padding: 8px; border: 1px solid #ddd; padding-left: 32px;">Sub-clip</td>
+                    <td style="padding: 8px; border: 1px solid #ddd; padding-left: 32px;">
+                      <strong><%= sub_clip.title %></strong>
+                    </td>
                     <td style="padding: 8px; border: 1px solid #ddd;"><%= sub_clip.start_time %></td>
                     <td style="padding: 8px; border: 1px solid #ddd;"><%= sub_clip.end_time %></td>
-                    <td style="padding: 8px; border: 1px solid #ddd;"><%= sub_clip.status %></td>
                     <td style="padding: 8px; border: 1px solid #ddd;">
-                      <%= link_to "Ver", sub_clip %>
+                      <span style="padding: 0.25rem 0.5rem; border-radius: 0.25rem; background-color: #e2e3e5; color: #6c757d; font-size: 0.875rem;">
+                        <%= sub_clip.status %>
+                      </span>
+                    </td>
+                    <td style="padding: 8px; border: 1px solid #ddd;">
+                      <%= link_to "Ver", sub_clip, style: "color: #007bff; text-decoration: none; font-size: 0.875rem;" %>
                     </td>
                   </tr>
                 <% end %>

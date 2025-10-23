@@ -1,15 +1,212 @@
 <p style="color: green"><%= notice %></p>
 
-<div>
-  <p><strong>URL Original:</strong> <%= @clip.original_url %></p>
-  <p><strong>Status:</strong> <%= @clip.status %></p>
-  <p><strong>Título:</strong> <%= @clip.title %></p>
+<div style="margin-bottom: 2rem;">
+  <h1><%= @clip.title || "Clipe" %></h1>
+  
+  <div style="background-color: #f8f9fa; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem;">
+    <p><strong>URL Original:</strong> <%= @clip.original_url %></p>
+    <p><strong>Status:</strong> 
+      <span style="padding: 0.25rem 0.5rem; border-radius: 0.25rem; background-color: 
+        <%= case @clip.status
+            when 'completed' then '#d4edda'
+            when 'processing' then '#fff3cd'
+            when 'failed' then '#f8d7da'
+            else '#e2e3e5'
+            end %>; color: 
+        <%= case @clip.status
+            when 'completed' then '#155724'
+            when 'processing' then '#856404'
+            when 'failed' then '#721c24'
+            else '#6c757d'
+            end %>;">
+        <%= @clip.status %>
+      </span>
+    </p>
+    <% if @clip.start_time && @clip.end_time %>
+      <p><strong>Duração:</strong> <%= @clip.start_time %> - <%= @clip.end_time %></p>
+    <% end %>
+    <% if @clip.downloaded_video_path %>
+      <p><strong>Vídeo baixado:</strong> <%= @clip.downloaded_video_path %></p>
+    <% end %>
+  </div>
+
+  <% if @clip.sub_clips.any? %>
+    <h2>Sub-clips Gerados</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+      <% @clip.sub_clips.each do |sub_clip| %>
+        <div style="border: 1px solid #dee2e6; border-radius: 0.5rem; overflow: hidden; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); transition: transform 0.2s, box-shadow 0.2s;" class="sub-clip-card">
+          
+          <!-- Miniatura/Preview com Play Button -->
+          <% if sub_clip.downloaded_video_path && File.exist?(sub_clip.downloaded_video_path) %>
+            <div style="position: relative; width: 100%; padding-bottom: 177.78%; background-color: #000; overflow: hidden;">
+              <video 
+                style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;"
+                poster=""
+                muted
+              >
+                <source src="<%= url_for_file(sub_clip.downloaded_video_path) %>" type="video/mp4">
+              </video>
+              <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; cursor: pointer; background-color: rgba(0,0,0,0.3); transition: background-color 0.2s;" onclick="openVideoModal('<%= sub_clip.id %>', '<%= sub_clip.title %>', '<%= url_for_file(sub_clip.downloaded_video_path) %>')">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background-color: #007bff; display: flex; align-items: center; justify-content: center; transition: background-color 0.2s;">
+                  <span style="font-size: 24px; color: white; margin-left: 3px;">▶</span>
+                </div>
+              </div>
+            </div>
+          <% else %>
+            <div style="width: 100%; padding-bottom: 177.78%; background-color: #e9ecef; display: flex; align-items: center; justify-content: center; position: relative;">
+              <span style="color: #6c757d; font-size: 14px;">Vídeo não disponível</span>
+            </div>
+          <% end %>
+
+          <!-- Informações do Sub-clip -->
+          <div style="padding: 1rem;">
+            <h3 style="margin: 0 0 0.5rem 0; font-size: 1rem; color: #212529;">
+              <%= truncate(sub_clip.title, length: 50) %>
+            </h3>
+            
+            <div style="margin-bottom: 0.75rem;">
+              <p style="margin: 0.25rem 0; font-size: 0.875rem; color: #6c757d;">
+                <strong>Início:</strong> <%= sub_clip.start_time %>
+              </p>
+              <p style="margin: 0.25rem 0; font-size: 0.875rem; color: #6c757d;">
+                <strong>Fim:</strong> <%= sub_clip.end_time %>
+              </p>
+            </div>
+
+            <p style="margin: 0.75rem 0; font-size: 0.875rem;">
+              <span style="padding: 0.25rem 0.5rem; border-radius: 0.25rem; background-color: 
+                <%= case sub_clip.status
+                    when 'completed' then '#d4edda'
+                    when 'processing' then '#fff3cd'
+                    when 'failed' then '#f8d7da'
+                    else '#e2e3e5'
+                    end %>; color: 
+                <%= case sub_clip.status
+                    when 'completed' then '#155724'
+                    when 'processing' then '#856404'
+                    when 'failed' then '#721c24'
+                    else '#6c757d'
+                    end %>;">
+                <%= sub_clip.status %>
+              </span>
+            </p>
+
+            <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+              <% if sub_clip.downloaded_video_path && File.exist?(sub_clip.downloaded_video_path) %>
+                <button onclick="openVideoModal('<%= sub_clip.id %>', '<%= sub_clip.title %>', '<%= url_for_file(sub_clip.downloaded_video_path) %>')" style="flex: 1; padding: 0.5rem; background-color: #007bff; color: white; border: none; border-radius: 0.25rem; cursor: pointer; font-size: 0.875rem;">
+                  ▶ Reproduzir
+                </button>
+              <% end %>
+              <%= link_to "Detalhes", sub_clip, style: "flex: 1; padding: 0.5rem; text-align: center; background-color: #e9ecef; color: #495057; text-decoration: none; border-radius: 0.25rem; font-size: 0.875rem;" %>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <p style="color: #6c757d; font-style: italic;">Nenhum sub-clip gerado ainda.</p>
+  <% end %>
 </div>
 
 <div>
-  <%= link_to "Editar este clipe", edit_clip_path(@clip) %> |
-  <%= link_to "Voltar para clipes", clips_path %>
+  <%= link_to "Editar este clipe", edit_clip_path(@clip), style: "color: #007bff; text-decoration: none; margin-right: 1rem;" %>
+  <%= link_to "Voltar para clipes", clips_path, style: "color: #6c757d; text-decoration: none; margin-right: 1rem;" %>
 
-  <%= button_to "Excluir este clipe", @clip, method: :delete, style: "display: inline-block; margin-left: 1rem;" %>
+  <%= button_to "Excluir este clipe", @clip, method: :delete, 
+      style: "display: inline-block; background-color: #dc3545; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.25rem; cursor: pointer;",
+      data: { turbo_confirm: "Você tem certeza que deseja excluir este clipe?" } %>
 </div>
+
+<!-- Modal de Vídeo -->
+<div id="videoModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="position: relative; width: 90%; max-width: 800px; background-color: #000; border-radius: 0.5rem; overflow: hidden;">
+    
+    <!-- Header do Modal -->
+    <div style="background-color: #1a1a1a; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+      <h3 id="modalTitle" style="margin: 0; color: white; font-size: 1rem;"></h3>
+      <button onclick="closeVideoModal()" style="background-color: transparent; border: none; color: white; font-size: 24px; cursor: pointer; padding: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+        ✕
+      </button>
+    </div>
+
+    <!-- Player de Vídeo -->
+    <div style="position: relative; width: 100%; padding-bottom: 56.25%; background-color: #000;">
+      <video 
+        id="modalVideo"
+        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"
+        controls
+        autoplay
+      >
+        <source id="videoSource" src="" type="video/mp4">
+        Seu navegador não suporta o elemento de vídeo.
+      </video>
+    </div>
+
+    <!-- Informações do Vídeo -->
+    <div style="background-color: #1a1a1a; padding: 1rem; color: #ccc; font-size: 0.875rem;">
+      <p id="modalInfo" style="margin: 0;"></p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .sub-clip-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.15) !important;
+  }
+
+  @media (max-width: 768px) {
+    div[style*="grid-template-columns"] {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  video {
+    background-color: #000;
+  }
+</style>
+
+<script>
+  function openVideoModal(clipId, title, videoUrl) {
+    const modal = document.getElementById('videoModal');
+    const videoSource = document.getElementById('videoSource');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalVideo = document.getElementById('modalVideo');
+    
+    modalTitle.textContent = title;
+    videoSource.src = videoUrl;
+    modal.style.display = 'flex';
+    
+    // Recarregar o vídeo
+    modalVideo.load();
+    modalVideo.play();
+  }
+
+  function closeVideoModal() {
+    const modal = document.getElementById('videoModal');
+    const modalVideo = document.getElementById('modalVideo');
+    
+    // Pausar o vídeo
+    modalVideo.pause();
+    modal.style.display = 'none';
+  }
+
+  // Fechar modal ao clicar fora dele
+  document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('videoModal');
+    
+    modal.addEventListener('click', function(event) {
+      if (event.target === modal) {
+        closeVideoModal();
+      }
+    });
+
+    // Fechar com ESC
+    document.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape' && modal.style.display === 'flex') {
+        closeVideoModal();
+      }
+    });
+  });
+</script>
 

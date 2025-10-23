@@ -3,7 +3,7 @@ class ClipsController < ApplicationController
 
   # GET /clips or /clips.json
   def index
-    @clips = Clip.where(parent_clip_id: nil)
+    @clips = Clip.main_clips.includes(:sub_clips)
   end
 
   # GET /clips/1 or /clips/1.json
@@ -51,11 +51,27 @@ class ClipsController < ApplicationController
 
   # DELETE /clips/1 or /clips/1.json
   def destroy
-    @clip.destroy!
-
-    respond_to do |format|
-      format.html { redirect_to clips_path, notice: "Clip was successfully destroyed.", status: :see_other }
-      format.json { head :no_content }
+    begin
+      # Excluir sub-clips primeiro (se houver)
+      if @clip.sub_clips.any?
+        @clip.sub_clips.destroy_all
+        Rails.logger.info "Excluídos #{@clip.sub_clips.count} sub-clips do clip #{@clip.id}"
+      end
+      
+      # Excluir o clip principal
+      @clip.destroy!
+      
+      respond_to do |format|
+        format.html { redirect_to clips_path, notice: "Clipe e seus sub-clips foram excluídos com sucesso.", status: :see_other }
+        format.json { head :no_content }
+      end
+    rescue => e
+      Rails.logger.error "Erro ao excluir clip #{@clip.id}: #{e.message}"
+      
+      respond_to do |format|
+        format.html { redirect_to clips_path, alert: "Erro ao excluir clipe: #{e.message}", status: :see_other }
+        format.json { render json: { error: e.message }, status: :unprocessable_entity }
+      end
     end
   end
 
