@@ -3,7 +3,7 @@ class ClipsController < ApplicationController
 
   # GET /clips or /clips.json
   def index
-    @clips = Clip.all
+    @clips = Clip.where(parent_clip_id: nil)
   end
 
   # GET /clips/1 or /clips/1.json
