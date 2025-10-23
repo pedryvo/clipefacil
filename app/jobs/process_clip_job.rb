@@ -1,9 +1,3 @@
-require 'yt_dlp'
-require 'terrapin'
-require 'whispercpp'
-
-require 'rllama'
-
 class ProcessClipJob < ApplicationJob
   queue_as :default
 
@@ -41,7 +35,21 @@ class ProcessClipJob < ApplicationJob
     llm = Rllama::Llama.new(llm_model_path)
     llm_result = llm.completion(prompt)
 
-    Rails.logger.info \"LLM result for clip #{clip.id}: #{llm_result}\"\n\n    # Parse LLM output and create sub-clips\n    llm_result.scan(/\[(\\d{2}:\\d{2}:\\d{2}\\.\\d{3}) --> (\\d{2}:\\d{2}:\\d{2}\\.\\d{3})\]/).each do |start_time, end_time|\n      sub_clip = Clip.create!(\n        parent_clip_id: clip.id,\n        original_url: clip.original_url,\n        start_time: start_time,\n        end_time: end_time,\n        status: \"pending\"\n      )\n      CreateClipJob.perform_later(sub_clip)\n    end\n\n    clip.update(status: \"analyzed\")
+    Rails.logger.info "LLM result for clip #{clip.id}: #{llm_result}"
+
+    # Parse LLM output and create sub-clips
+    llm_result.scan(/\[(\d{2}:\d{2}:\d{2}\.\d{3}) --> (\d{2}:\d{2}:\d{2}\.\d{3})\]/).each do |start_time, end_time|
+      sub_clip = Clip.create!(
+        parent_clip_id: clip.id,
+        original_url: clip.original_url,
+        start_time: start_time,
+        end_time: end_time,
+        status: "pending"
+      )
+      CreateClipJob.perform_later(sub_clip)
+    end
+
+    clip.update(status: "analyzed")
   rescue => e
     clip.update(status: "failed")
     Rails.logger.error "Failed to process clip #{clip.id}: #{e.message}"

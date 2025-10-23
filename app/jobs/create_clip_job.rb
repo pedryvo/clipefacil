@@ -1,7 +1,3 @@
-require 'terrapin'
-require 'open3'
-require 'json'
-
 class CreateClipJob < ApplicationJob
   queue_as :default
 
