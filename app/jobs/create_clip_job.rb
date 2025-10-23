@@ -52,14 +52,5 @@ class CreateClipJob < ApplicationJob
         ffmpeg_crop = Terrapin::CommandLine.new("ffmpeg", "-i :input_path -vf crop=:w:":h:":x:":y -c:a copy :output_path")
         ffmpeg_crop.run(input_path: trimmed_output_path, w: crop_width, h: crop_height, x: crop_x, y: crop_y, output_path: cropped_output_path)
 
-        clip.update(status: "completed", downloaded_video_path: cropped_output_path)
-      end
-    else
-      Rails.logger.error "Face detection script failed for clip #{clip.id}: #{stderr}"
-      clip.update(status: "failed")
-    end
-  rescue => e
-    clip.update(status: "failed")
-    Rails.logger.error "Failed to create clip #{clip.id}: #{e.message}"
-  end
+        clip.update(status: \"completed\", downloaded_video_path: cropped_output_path)\n\n        # Add subtitles\n        transcript_path = \"tmp/downloads/transcript-#{parent_clip.id}.txt\"\n        srt_path = generate_srt(transcript_path, clip.start_time, clip.end_time)\n        final_output_path = \"tmp/downloads/final-#{clip.id}#{extension}\"\n        ffmpeg_subtitles = Terrapin::CommandLine.new(\"ffmpeg\", \"-i :input_path -vf subtitles=:srt_path :output_path\")\n        ffmpeg_subtitles.run(input_path: cropped_output_path, srt_path: srt_path, output_path: final_output_path)\n\n        clip.update(downloaded_video_path: final_output_path)\n      end\n    else\n      Rails.logger.error \"Face detection script failed for clip #{clip.id}: #{stderr}\"\n      clip.update(status: \"failed\")\n    end\n  rescue => e\n    clip.update(status: \"failed\")\n    Rails.logger.error \"Failed to create clip #{clip.id}: #{e.message}\"\n  end\n\n  private\n\n  def generate_srt(transcript_path, start_time, end_time)\n    srt_path = \"tmp/downloads/subtitles-#{Time.now.to_i}.srt\"\n    File.open(srt_path, \"w\") do |srt_file|\n      File.foreach(transcript_path).with_index do |line, index|\n        if line.match?(/\\A\\[(\[^\\]]+)\\] (.*)/)\n          timestamp_str, text = line.match(/\\A\\[(\[^\\]]+)\\] (.*)/).captures\n          start_t, end_t = timestamp_str.split(\" --> \").map { |t| time_to_seconds(t) }\n\n          clip_start_time = time_to_seconds(start_time)\n          clip_end_time = time_to_seconds(end_time)\n\n          if start_t >= clip_start_time && end_t <= clip_end_time\n            srt_file.puts(index + 1)\n            srt_file.puts(\"#{seconds_to_srt_time(start_t - clip_start_time)} --> #{seconds_to_srt_time(end_t - clip_start_time)}\")\n            srt_file.puts(text)\n            srt_file.puts\n          end\n        end\n      end\n    end\n    srt_path\n  end\n\n  def time_to_seconds(time_str)\n    h, m, s = time_str.split(\':\').map(&:to_f)\n    h * 3600 + m * 60 + s\n  end\n\n  def seconds_to_srt_time(seconds)\n    h = (seconds / 3600).to_i\n    m = ((seconds % 3600) / 60).to_i\n    s = (seconds % 60).to_f\n    format(\"%02d:%02d:%06.3f\", h, m, s).gsub(\'.\', \',\')\n  end
 end
