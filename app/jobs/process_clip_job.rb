@@ -4,10 +4,17 @@ class ProcessClipJob < ApplicationJob
   def perform(clip)
     clip.update(status: "processing")
 
-    # Download video
-    video = YtDlp::Video.new(clip.original_url)
-    downloaded_file_path = video.download(path: "tmp/downloads")
-    clip.update(title: video.title, status: "downloaded", downloaded_video_path: downloaded_file_path)
+    # Download video using Python script
+    result = `python3 lib/python/yt_dlp_downloader.py "#{clip.original_url}"`
+    download_result = JSON.parse(result)
+    
+    if download_result['success']
+      downloaded_file_path = download_result['file_path']
+      title = download_result['title']
+      clip.update(title: title, status: "downloaded", downloaded_video_path: downloaded_file_path)
+    else
+      raise "Download failed: #{download_result['error']}"
+    end
 
     # Extract audio
     audio_path = "tmp/downloads/audio-#{clip.id}.wav"
@@ -16,8 +23,12 @@ class ProcessClipJob < ApplicationJob
 
     # Transcribe audio
     model_path = "vendor/models/ggml-base.bin"
-    whisper = WhisperCpp::Whisper.new(model_path)
-    result = whisper.transcribe(audio_path, language: 'pt', print_timestamps: true)
+    whisper = Whisper::Context.new(model_path)
+    params = Whisper::Params.new
+    params.language = 'pt'
+    params.print_timestamps = true
+    whisper.transcribe(audio_path, params)
+    result = whisper.full_get_segment_text(0).force_encoding('UTF-8')
 
     # Save transcript
     transcript_path = "tmp/downloads/transcript-#{clip.id}.txt"
