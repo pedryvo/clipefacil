@@ -1,2 +1,4 @@
 #!/usr/bin/env ruby
-exec "./bin/rails", "server", *ARGV
+
+# Use Foreman to start Rails server and SolidQueue worker
+exec "bundle", "exec", "foreman", "start", *ARGV

@@ -20,6 +20,12 @@ gem "yt_dlp"
 gem "whispercpp"
 gem "rllama"
 
+# Ollama integration for AI processing
+gem "ollama", "~> 0.0.1"
+
+# Face recognition via Python (simpler approach)
+# gem "opencv", "~> 0.0.7"  # Requires system OpenCV libraries
+
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 # gem "bcrypt", "~> 3.1.7"
 
@@ -30,6 +36,7 @@ gem "tzinfo-data", platforms: %i[ windows jruby ]
 gem "solid_cache"
 gem "solid_queue"
 gem "solid_cable"
+gem 'solid_queue_monitor'
 
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
@@ -60,6 +67,9 @@ end
 group :development do
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem "web-console"
+  
+  # Process manager for development
+  gem "foreman"
 end
 
 group :test do
