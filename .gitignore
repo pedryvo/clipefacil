@@ -69,6 +69,7 @@ venv/
 /tmp/*.json
 /tmp/*.wav
 /tmp/*.mp3
+/tmp/*.txt
 
 # Ignore ML model binaries - these should be downloaded on setup
 /vendor/models/*.bin
@@ -78,4 +79,29 @@ venv/
 /vendor/models/*.pt
 /vendor/models/*.pth
 /vendor/bin/yt-dlp
+
+# Ignore large log files
+log/*.log
+log/*.log.*
+
+# Ignore development database and cache
+db/*.sqlite3
+db/*.sqlite3-*
+
+# Ignore any large binaries or executables
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Ignore yarn and npm
+yarn-error.log
+npm-debug.log
+
+# Ignore other common large files
+*.tar
+*.tar.gz
+*.zip
+*.rar
+*.7z
 
