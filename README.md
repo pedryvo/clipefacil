@@ -149,6 +149,214 @@ ollama pull mistral       # Alternativa mais rápida
 ollama pull neural-chat   # Alternativa leve
 ```
 
+## 🛠️ Instalação de Dependências
+
+### 1. Ruby (3.4+)
+
+**Arch Linux:**
+```bash
+sudo pacman -S ruby
+ruby --version
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt-get update
+sudo apt-get install ruby-dev ruby bundler
+ruby --version
+```
+
+**macOS (Homebrew):**
+```bash
+brew install ruby
+ruby --version
+```
+
+### 2. Python (3.13+)
+
+**Arch Linux:**
+```bash
+sudo pacman -S python python-pip
+python3 --version
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt-get update
+sudo apt-get install python3 python3-pip python3-dev
+python3 --version
+```
+
+**macOS (Homebrew):**
+```bash
+brew install python
+python3 --version
+```
+
+**Alternativa com mise (multi-version manager):**
+```bash
+# Instalar mise
+curl https://mise.jdx.dev | sh
+
+# Instalar Python 3.13
+mise install python@3.13
+mise use python@3.13
+
+# Verificar
+python3 --version
+```
+
+### 3. FFmpeg
+
+**Arch Linux:**
+```bash
+sudo pacman -S ffmpeg
+ffmpeg -version
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt-get update
+sudo apt-get install ffmpeg
+ffmpeg -version
+```
+
+**macOS (Homebrew):**
+```bash
+brew install ffmpeg
+ffmpeg -version
+```
+
+### 4. Ollama (LLM Local)
+
+**Arch Linux:**
+```bash
+sudo pacman -S ollama
+ollama serve  # em um terminal separado
+```
+
+**Ubuntu/Debian/macOS:**
+```bash
+# Visitar https://ollama.com/download e fazer download
+
+# Depois, puxar modelos:
+ollama pull llama2
+ollama pull mistral
+```
+
+**Verificar Conexão:**
+```bash
+curl http://localhost:11434/api/tags
+```
+
+### 5. Whisper (Transcrição de Áudio)
+
+**Instalar via pip:**
+```bash
+pip install openai-whisper
+whisper --version
+```
+
+**Verificar se funciona:**
+```bash
+whisper --model base --language pt audio.mp3 --output_format json
+```
+
+### 6. OpenCV (Detecção de Rostos)
+
+**Instalar via pip:**
+```bash
+pip install opencv-python
+python3 -c "import cv2; print(cv2.__version__)"
+```
+
+### 7. yt-dlp (Download de Vídeos)
+
+**Instalar via pip:**
+```bash
+pip install yt-dlp
+yt-dlp --version
+```
+
+**Verificar Download:**
+```bash
+yt-dlp "https://www.youtube.com/watch?v=..." -o "test.mp4"
+```
+
+### 8. SQLite3
+
+**Arch Linux:**
+```bash
+sudo pacman -S sqlite
+sqlite3 --version
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt-get update
+sudo apt-get install sqlite3
+sqlite3 --version
+```
+
+**macOS (já incluído):**
+```bash
+sqlite3 --version
+```
+
+## 📦 Dependências Ruby
+
+**Instalar tudo de uma vez:**
+```bash
+bundle install
+```
+
+**Principais gems incluídas:**
+- `rails 8.0+` - Framework web
+- `puma` - Application server
+- `solid_queue` - Background jobs
+- `sqlite3` - Database
+- `prop_check` - Property testing
+- `rubocop` - Linter
+
+## 🚀 Setup Completo (Passo a Passo)
+
+```bash
+# 1. Clonar o repositório
+git clone <repo-url>
+cd clipefacil
+
+# 2. Verificar que todas as ferramentas estão instaladas
+ruby --version          # >= 3.4
+python3 --version       # >= 3.13
+ffmpeg -version
+sqlite3 --version
+ollama --version
+whisper --version
+pip show opencv-python
+pip show yt-dlp
+
+# 3. Instalar dependências Ruby
+bundle install
+
+# 4. Instalar dependências Python
+pip install openai-whisper opencv-python yt-dlp
+
+# 5. Configurar banco de dados
+rails db:create db:migrate
+
+# 6. Iniciar Ollama em um terminal separado
+ollama serve
+
+# 7. Puxar modelo Ollama (outro terminal)
+ollama pull llama2
+
+# 8. Iniciar o servidor
+bin/dev
+
+# 9. Acessar no navegador
+# http://localhost:3000/clips
+```
+
 ## 🔄 Como Funciona o Pipeline
 
 ### 1. Download
