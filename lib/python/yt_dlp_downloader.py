@@ -6,51 +6,43 @@ import os
 import logging
 from contextlib import redirect_stdout, redirect_stderr
 
-def download_video(url, output_dir="tmp/downloads"):
+def download_video(url, clip_id, output_dir="tmp/downloads"):
     """Download video using yt-dlp via Python"""
     
     # Ensure output directory exists
     os.makedirs(output_dir, exist_ok=True)
     
+    # Use clip_id for a unique filename
+    output_template = os.path.join(output_dir, f'video_{clip_id}.%(ext)s')
+    
     ydl_opts = {
-        'outtmpl': os.path.join(output_dir, '%(title)s.%(ext)s'),
-        'format': 'best[height<=720]',  # Limit to 720p to avoid large files
+        'outtmpl': output_template,
+        'format': 'best[height<=720]',
         'noplaylist': True,
-        'extract_flat': False,
-        'writethumbnail': False,
-        'writeinfojson': False,
-        'writesubtitles': False,
-        'writeautomaticsub': False,
-        'quiet': True,  # Suppress output
-        'no_warnings': True,  # Suppress warnings
+        'quiet': True,
+        'no_warnings': True,
     }
     
     try:
-        # Redirect all output to suppress yt-dlp output
         with open(os.devnull, 'w') as devnull:
             with redirect_stdout(devnull), redirect_stderr(devnull):
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                    # Get video info first
-                    info = ydl.extract_info(url, download=False)
+                    info = ydl.extract_info(url, download=True)
                     title = info.get('title', 'Unknown')
-                    
-                    # Download the video
-                    ydl.download([url])
-        
-        # Find the downloaded file
-        for file in os.listdir(output_dir):
-            if file.endswith(('.mp4', '.webm', '.mkv', '.m4a')):
-                file_path = os.path.join(output_dir, file)
-                return {
-                    'success': True,
-                    'file_path': file_path,
-                    'title': title
-                }
-        
-        return {
-            'success': False,
-            'error': 'No video file found after download'
-        }
+                    # The actual filename is in the info dict
+                    downloaded_file_path = ydl.prepare_filename(info)
+
+        if os.path.exists(downloaded_file_path):
+            return {
+                'success': True,
+                'file_path': downloaded_file_path,
+                'title': title
+            }
+        else:
+            return {
+                'success': False,
+                'error': f'File not found after download: {downloaded_file_path}'
+            }
             
     except Exception as e:
         return {
@@ -59,10 +51,11 @@ def download_video(url, output_dir="tmp/downloads"):
         }
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        print(json.dumps({'success': False, 'error': 'Usage: python yt_dlp_downloader.py <url>'}))
+    if len(sys.argv) != 3:
+        print(json.dumps({'success': False, 'error': 'Usage: python yt_dlp_downloader.py <url> <clip_id>'}))
         sys.exit(1)
     
     url = sys.argv[1]
-    result = download_video(url)
+    clip_id = sys.argv[2]
+    result = download_video(url, clip_id)
     print(json.dumps(result))
