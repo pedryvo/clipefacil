@@ -63,3 +63,19 @@ venv/
 /tmp/downloads/*
 !/tmp/downloads/.keep
 
+# Ignore temporary frames and media files
+/tmp/frames/*
+!/tmp/frames/.keep
+/tmp/*.json
+/tmp/*.wav
+/tmp/*.mp3
+
+# Ignore ML model binaries - these should be downloaded on setup
+/vendor/models/*.bin
+/vendor/models/*.gguf
+/vendor/models/ggml-*.bin
+/vendor/models/*.onnx
+/vendor/models/*.pt
+/vendor/models/*.pth
+/vendor/bin/yt-dlp
+
