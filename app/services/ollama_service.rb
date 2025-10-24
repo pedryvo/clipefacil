@@ -2,43 +2,36 @@
 
 class OllamaService
   def initialize
-    @base_url = ENV['OLLAMA_BASE_URL'] || 'http://localhost:11434'
     @transcription_model = ENV['OLLAMA_TRANSCRIPTION_MODEL'] || 'whisper'
     @analysis_model = ENV['OLLAMA_ANALYSIS_MODEL'] || 'llama2'
   end
 
-  # Transcrever áudio com timestamps usando Ollama + um modelo de whisper
+  # Transcrever áudio com timestamps usando Whisper
   def transcribe_with_timestamps(audio_path)
-    Rails.logger.info "🎤 Transcrevendo áudio com timestamps: #{audio_path}"
+    Rails.logger.info "🎤 Transcrevendo áudio com Whisper: #{audio_path}"
     
     begin
-      # Estratégia 1: Tentar usar whispercpp se disponível (gem whispercpp)
-      begin
-        require 'whisper'
-        if defined?(Whisper)
-          Rails.logger.info "   Tentando usar Whisper.cpp para transcrição..."
-          result = transcribe_with_whispercpp(audio_path)
-          return result if result && !result.empty?
+      # Usar Whisper via linha de comando
+      Rails.logger.info "🎯 Usando Whisper para transcrição precisa..."
+      result = transcribe_with_whisper(audio_path)
+      
+      if result && !result.empty?
+        Rails.logger.info "✅ Whisper concluído com #{result.length} segmentos"
+        Rails.logger.info "📝 Transcript completo:"
+        result.each_with_index do |segment, i|
+          Rails.logger.info "   #{i+1}. [#{segment[:timestamp]}] #{segment[:text]}"
         end
-      rescue LoadError, StandardError => e
-        Rails.logger.info "   Whisper.cpp não disponível (#{e.class}), usando estratégia alternativa..."
+        return result
+      else
+        Rails.logger.error "❌ Whisper falhou - nenhum segmento retornado"
+        raise "Whisper falhou na transcrição"
       end
-      
-      # Estratégia 2: Usar segmentação baseada em duração (FALLBACK PADRÃO)
-      Rails.logger.info "   Usando segmentação por duração"
-      segments = extract_audio_to_text(audio_path)
-      
-      # Converter para segmentos com timestamps aproximados
-      segments = convert_to_timestamped_segments(segments, audio_path)
-      
-      Rails.logger.info "✅ Transcrição concluída com #{segments.length} segmentos"
-      segments
     rescue => e
-      Rails.logger.error "❌ Erro na transcrição: #{e.message}"
+      Rails.logger.error "❌ Erro na transcrição com Whisper: #{e.message}"
       # Retornar segmentos vazios em caso de erro
       [{
         timestamp: "00:00:00",
-        text: "Falha na transcrição",
+        text: "Falha na transcrição com Whisper",
         start_time: 0
       }]
     end
@@ -72,16 +65,14 @@ class OllamaService
       parse_topic_changes(response)
     rescue => e
       Rails.logger.error "❌ Erro na detecção de tópicos: #{e.message}"
-      {
-        topic_changes: []
-      }
+      { topic_changes: [] }
     end
   end
 
-  # Analisar faces no vídeo usando Ollama (descrição visual)
+  # Analisar speaker visual
   def analyze_speaker_visual(face_frames, model: nil)
     model ||= @analysis_model
-    Rails.logger.info "👤 Analisando mudanças de speaker via análise visual"
+    Rails.logger.info "👤 Analisando speaker visual"
     
     prompt = build_speaker_analysis_prompt(face_frames)
     
@@ -96,21 +87,77 @@ class OllamaService
 
   private
 
-  def call_ollama(prompt, model)
-    require 'net/http'
-    require 'json'
+  def transcribe_with_whisper(audio_path)
+    # Usar Whisper via linha de comando
+    begin
+      # Criar arquivo de saída JSON
+      output_file = "#{audio_path}.json"
+      command = "whisper '#{audio_path}' --model base --output_format json --language pt --output_dir '#{File.dirname(audio_path)}'"
+      Rails.logger.info "🎯 Executando Whisper: #{command}"
+      result = `#{command} 2>&1`
+      
+      Rails.logger.info "📊 Resultado do Whisper: #{result}"
+      
+      if $?.success?
+        Rails.logger.info "✅ Whisper executado com sucesso"
+        
+        # Procurar arquivo JSON gerado
+        json_file = "#{File.basename(audio_path, '.*')}.json"
+        json_path = File.join(File.dirname(audio_path), json_file)
+        
+        if File.exist?(json_path)
+          Rails.logger.info "📄 Arquivo JSON encontrado: #{json_path}"
+          
+          # Parse do resultado JSON
+          begin
+            data = JSON.parse(File.read(json_path))
+            segments = []
+            
+            if data['segments'].is_a?(Array)
+              data['segments'].each do |segment|
+                segments << {
+                  timestamp: format_time(segment['start'].to_i),
+                  text: segment['text'].strip,
+                  start_time: segment['start'].to_i,
+                  end_time: segment['end'].to_i
+                }
+              end
+            end
+            
+            Rails.logger.info "📊 Whisper retornou #{segments.length} segmentos"
+            return segments
+          rescue JSON::ParserError => e
+            Rails.logger.warn "⚠️ Erro ao parsear resultado do Whisper: #{e.message}"
+            Rails.logger.debug "Resultado: #{result}"
+          end
+        else
+          Rails.logger.warn "⚠️ Arquivo JSON não encontrado: #{json_path}"
+        end
+      else
+        Rails.logger.warn "⚠️ Whisper falhou: #{result}"
+      end
+    rescue => e
+      Rails.logger.warn "⚠️ Erro ao executar Whisper: #{e.message}"
+    end
     
-    uri = URI("#{@base_url}/api/generate")
+    # Se falhar, retornar array vazio
+    []
+  end
+
+  def call_ollama(prompt, model)
+    Rails.logger.info "🤖 Chamando Ollama com modelo: #{model}"
+    
+    uri = URI("#{ENV['OLLAMA_BASE_URL'] || 'http://localhost:11434'}/api/generate")
     http = Net::HTTP.new(uri.host, uri.port)
-    http.read_timeout = 300 # 5 minutos de timeout para transcrição
+    http.read_timeout = 300 # 5 minutos
     
     request = Net::HTTP::Post.new(uri)
     request['Content-Type'] = 'application/json'
-    request.body = JSON.generate({
+    request.body = {
       model: model,
       prompt: prompt,
       stream: false
-    })
+    }.to_json
     
     response = http.request(request)
     
@@ -118,193 +165,127 @@ class OllamaService
       data = JSON.parse(response.body)
       data['response']
     else
-      raise "Ollama API error: #{response.code} - #{response.body}"
+      raise "Erro na API Ollama: #{response.code} - #{response.body}"
     end
   end
 
-  def transcribe_with_whispercpp(audio_path)
-    # Tentar usar whisper-cpp se estiver disponível
-    begin
-      # Tentar usar a gem whisper se disponível
-      require 'whisper'
+  def build_analysis_prompt(transcript)
+    <<~PROMPT
+      Você é um especialista em análise de conteúdo de vídeo. Analise o transcript abaixo e divida em EXATAMENTE 3 principais tópicos/seções com seus tempos de início e fim.
       
-      # A gem whisper pode ter diferentes interfaces
-      # Tentar chamadas comuns
-      if defined?(Whisper) && Whisper.respond_to?(:transcribe)
-        result = Whisper.transcribe(audio_path)
-      elsif defined?(Whisper::CLI)
-        result = Whisper::CLI.transcribe(audio_path)
-      else
-        # Fallback: executar whisper via linha de comando
-        return transcribe_via_command_line(audio_path)
-      end
+      INSTRUÇÕES CRÍTICAS:
+      - Divida o conteúdo em EXATAMENTE 3 partes
+      - Cada parte deve ser um tópico distinto e importante
+      - Identifique o tempo (HH:MM:SS) de INÍCIO e FIM de cada tópico
+      - Use os timestamps do transcript para determinar os horários
+      - Os tempos devem cobrir todo o vídeo de forma contínua
       
-      segments = []
-      if result.is_a?(String)
-        # Simples transcrição sem timestamps
-        segments << {
-          timestamp: "00:00:00",
-          text: result,
-          start_time: 0
-        }
-      elsif result.is_a?(Array)
-        # Array de segmentos com timestamps
-        result.each do |segment|
-          segments << {
-            timestamp: segment['start'] || "00:00:00",
-            text: segment['text'] || segment,
-            start_time: segment['start_seconds'] || 0
-          }
-        end
-      elsif result.is_a?(Hash)
-        # Hash com resultados
-        if result['segments'].is_a?(Array)
-          result['segments'].each do |segment|
-            start_seconds = begin
-              segment['start'].to_i
-            rescue
-              0
-            end
-            
-            timestamp_str = begin
-              format_time(start_seconds)
-            rescue
-              "00:00:00"
-            end
-            
-            segments << {
-              timestamp: timestamp_str,
-              text: segment['text'] || "",
-              start_time: start_seconds
-            }
-          end
-        end
-      end
+      TRANSCRIPT COM TIMESTAMPS:
+      #{transcript[0..5000]}
       
-      segments
-    rescue => e
-      Rails.logger.warn "⚠️  Erro ao usar Whisper: #{e.message}, tentando comando"
-      transcribe_via_command_line(audio_path)
-    end
+      FORMATO DE RESPOSTA (OBRIGATÓRIO - respeite exatamente):
+      1|[HH:MM:SS]|[HH:MM:SS]|Título do Primeiro Tópico
+      2|[HH:MM:SS]|[HH:MM:SS]|Título do Segundo Tópico
+      3|[HH:MM:SS]|[HH:MM:SS]|Título do Terceiro Tópico
+      
+      Exemplo de resposta correta:
+      1|00:00:00|00:05:30|Introdução e Apresentação
+      2|00:05:30|00:10:00|Discussão sobre Tecnologia
+      3|00:10:00|00:15:00|Conclusão e Próximos Passos
+    PROMPT
   end
 
-  def transcribe_via_command_line(audio_path)
-    # Tentar executar whisper via linha de comando
-    begin
-      command = "whisper '#{audio_path}' --model base --output_format json --language pt 2>/dev/null"
-      result = `#{command}`
+  def build_topic_detection_prompt(transcript_with_timestamps)
+    <<~PROMPT
+      Você é um especialista em análise de conteúdo. Analise o transcript com timestamps e identifique EXATAMENTE onde há mudanças significativas de assunto.
       
-      if $?.success?
-        data = JSON.parse(result)
-        segments = []
-        
-        if data['segments'].is_a?(Array)
-          data['segments'].each do |segment|
-            segments << {
-              timestamp: format_time(segment['start'].to_i),
-              text: segment['text'],
-              start_time: segment['start'].to_i
-            }
-          end
-        end
-        
-        return segments unless segments.empty?
-      end
-    rescue => e
-      Rails.logger.warn "⚠️  Erro ao usar comando whisper: #{e.message}"
-    end
-    
-    # Se tudo falhar, retornar array vazio para usar fallback
-    []
+      INSTRUÇÕES:
+      - Identifique apenas mudanças IMPORTANTES de tópico
+      - Use os timestamps fornecidos
+      - Máximo 3 mudanças principais
+      
+      TRANSCRIPT COM TIMESTAMPS:
+      #{transcript_with_timestamps[0..3000]}
+      
+      FORMATO DE RESPOSTA (obrigatório):
+      [HH:MM:SS] - [Nome do Novo Tópico]
+      [HH:MM:SS] - [Nome do Segundo Tópico]
+      
+      Exemplo:
+      [00:02:30] - Discussão sobre Carreira
+      [00:08:15] - Análise de Mercado
+    PROMPT
   end
 
-  def extract_audio_to_text(audio_path)
-    Rails.logger.info "🎵 Analisando arquivo de áudio: #{audio_path}"
-    
-    # Obter duração do áudio
-    duration_output = `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1:nokey=1 "#{audio_path}" 2>/dev/null`.strip
-    
-    if duration_output.blank?
-      Rails.logger.warn "⚠️  Não foi possível determinar duração do áudio"
-      return ["Áudio sem duração detectável"]
-    end
-    
-    duration = duration_output.to_f.round
-    Rails.logger.info "   Duração do áudio: #{duration}s"
-    
-    # Criar segmentos a cada 10 segundos (em vez de 30) para melhor divisão por assuntos
-    segment_duration = 10
-    segments_count = (duration / segment_duration.to_f).ceil
-    segments_count = [segments_count, 1].max # Mínimo 1 segmento
-    
-    Rails.logger.info "   Criando #{segments_count} segmentos de ~#{segment_duration}s cada"
-    
-    segments = []
-    (0...segments_count).each do |i|
-      start_time = i * segment_duration
-      end_time = [(i + 1) * segment_duration, duration].min
+  def build_speaker_analysis_prompt(face_frames)
+    <<~PROMPT
+      Baseado na análise de detecção de faces do vídeo, identifique mudanças de speaker ou mude de foco da câmera.
       
-      # Descrição genérica baseada na posição
-      segment_desc = case i
-                     when 0
-                       "Introdução do áudio"
-                     when segments_count - 1
-                       "Conclusão do áudio"
-                     else
-                       "Segmento #{i + 1} do conteúdo"
-                     end
+      DADOS DE FACE:
+      #{face_frames}
       
-      segments << segment_desc
-    end
-    
-    Rails.logger.info "✅ Criados #{segments.length} segmentos"
-    segments
-  end
-
-  def convert_to_timestamped_segments(segments, audio_path)
-    # Obter duração
-    duration_output = `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1:nokey=1 "#{audio_path}" 2>/dev/null`.strip
-    duration = duration_output.to_f.round
-    
-    timestamped = []
-    segment_duration = duration / segments.length.to_f
-    
-    segments.each_with_index do |text, index|
-      start_seconds = (index * segment_duration).round
-      start_time = format_time(start_seconds)
+      FORMATO DE RESPOSTA:
+      [HH:MM:SS] - [Descrição da mudança]
       
-      timestamped << {
-        timestamp: start_time,
-        text: text,
-        start_time: start_seconds
-      }
-    end
-    
-    timestamped
+      Exemplo:
+      [00:01:30] - Mudança de speaker detectada
+      [00:03:45] - Foco da câmera alterado
+    PROMPT
   end
 
   def parse_segments(response)
     segments = []
     
     response.split("\n").each do |line|
-      # Procurar por padrões de segmentação
-      if match = line.match(/(?:Segment|Segmento)\s*(\d+)[:\s]+(.+?)(?:\s*[-–]|$)/i)
+      line = line.strip
+      next if line.empty?
+      
+      # Novo formato: 1|[HH:MM:SS]|[HH:MM:SS]|Título
+      if match = line.match(/^(\d+)\s*\|\s*\[?(\d{2}:\d{2}:\d{2})\]?\s*\|\s*\[?(\d{2}:\d{2}:\d{2})\]?\s*\|\s*(.+)$/i)
+        number = match[1].to_i
+        start_time_str = match[2]
+        end_time_str = match[3]
+        title = match[4].strip
+        
+        start_time = parse_timestamp(start_time_str)
+        end_time = parse_timestamp(end_time_str)
+        
+        segments << {
+          number: number,
+          title: title,
+          start_time: start_time,
+          end_time: end_time,
+          start_time_str: start_time_str,
+          end_time_str: end_time_str
+        }
+        Rails.logger.info "✅ Segmento #{number}: #{title} (#{start_time_str} - #{end_time_str})"
+      
+      # Padrão alternativo antigo: Segmento 1: Título
+      elsif match = line.match(/(?:Segment|Segmento)\s*(\d+)[:\s]+(.+?)(?:\s*[-–]|$)/i)
         segment_number = match[1].to_i
         title = match[2].strip
         segments << {
           number: segment_number,
           title: title
         }
+        Rails.logger.info "✅ Segmento #{segment_number}: #{title}"
       end
     end
     
+    Rails.logger.info "📊 Total de segmentos encontrados: #{segments.length}"
     segments
   end
 
   def parse_topic_changes(response)
     changes = []
     
+    Rails.logger.info "🔍 Analisando mudanças de tópico: #{response}"
+    
     response.split("\n").each do |line|
+      line = line.strip
+      next if line.empty?
+      
+      # Padrão principal: [HH:MM:SS] - Tópico
       if match = line.match(/\[(\d{2}:\d{2}:\d{2})\]\s*[-–]?\s*(.+?)(?:\s*[-–]\s*(.+))?$/i)
         timestamp = match[1]
         topic = match[2].strip
@@ -316,9 +297,23 @@ class OllamaService
           context: context,
           start_time: parse_timestamp(timestamp)
         }
+        Rails.logger.info "✅ Mudança de tópico em #{timestamp}: #{topic}"
+      # Padrão alternativo: HH:MM:SS - Tópico
+      elsif match = line.match(/^(\d{2}:\d{2}:\d{2})\s*[-–]?\s*(.+)$/i)
+        timestamp = match[1]
+        topic = match[2].strip
+        
+        changes << {
+          timestamp: timestamp,
+          topic: topic,
+          context: "",
+          start_time: parse_timestamp(timestamp)
+        }
+        Rails.logger.info "✅ Mudança de tópico (alt) em #{timestamp}: #{topic}"
       end
     end
     
+    Rails.logger.info "📊 Total de mudanças de tópico: #{changes.length}"
     {
       topic_changes: changes
     }
@@ -328,14 +323,11 @@ class OllamaService
     changes = []
     
     response.split("\n").each do |line|
-      if match = line.match(/\[(\d{2}:\d{2}:\d{2})\]\s*(.+)/i)
-        timestamp = match[1]
-        description = match[2].strip
-        
+      if match = line.match(/\[(\d{2}:\d{2}:\d{2})\]\s*[-–]?\s*(.+)$/i)
         changes << {
-          timestamp: timestamp,
-          description: description,
-          start_time: parse_timestamp(timestamp)
+          timestamp: match[1],
+          description: match[2].strip,
+          time_formatted: match[1]
         }
       end
     end
@@ -343,75 +335,19 @@ class OllamaService
     changes
   end
 
-  def build_analysis_prompt(transcript)
-    <<~PROMPT
-      Analise o seguinte transcript de vídeo e identifique os principais tópicos/segmentos discutidos.
-      
-      IMPORTANTE: Para cada tópico identificado, forneça:
-      1. Número do segmento
-      2. Título descritivo do tópico (máximo 50 caracteres)
-      3. Uma breve descrição
-      
-      Transcrição:
-      #{transcript[0..2000]}
-      
-      Formato de resposta (um por linha):
-      Segmento 1: [Título do Tópico 1]
-      Segmento 2: [Título do Tópico 2]
-      Segmento 3: [Título do Tópico 3]
-      ...
-      
-      Identifique apenas os principais tópicos (máximo 5).
-    PROMPT
-  end
-
-  def build_topic_detection_prompt(transcript_with_timestamps)
-    <<~PROMPT
-      Analise o seguinte transcript com timestamps e identifique EXATAMENTE onde há mudanças de assunto ou tópico importante.
-      
-      Para cada mudança de tópico, forneça no seguinte formato:
-      [HH:MM:SS] - [Novo Tópico]
-      
-      Transcrição com timestamps:
-      #{transcript_with_timestamps[0..3000]}
-      
-      Responda APENAS com as mudanças principais de tópico, no formato especificado.
-      Exemplo:
-      [00:00:30] - Introdução do tema
-      [00:02:15] - Explicação técnica
-      [00:05:00] - Conclusão
-    PROMPT
-  end
-
-  def build_speaker_analysis_prompt(face_frames)
-    <<~PROMPT
-      Baseado na análise de detecção de faces do vídeo, identifique mudanças de speaker ou mude de foco da câmera.
-      
-      Informações de faces:
-      #{face_frames.to_s}
-      
-      Para cada mudança significativa, responda no formato:
-      [HH:MM:SS] - [Descrição da mudança]
-      
-      Exemplo:
-      [00:01:00] - Câmera muda de speaker 1 para speaker 2
-      [00:03:45] - Câmera volta para speaker 1
-    PROMPT
-  end
-
-  def parse_timestamp(timestamp_str)
-    parts = timestamp_str.split(':')
-    hours = parts[0].to_i
-    minutes = parts[1].to_i
-    seconds = parts[2].to_i
-    
-    hours * 3600 + minutes * 60 + seconds
+  def parse_timestamp(time_str)
+    parts = time_str.split(':').map(&:to_i)
+    if parts.length == 3
+      parts[0] * 3600 + parts[1] * 60 + parts[2]
+    else
+      0
+    end
   end
 
   def format_time(seconds)
-    hours = (seconds / 3600).to_i
-    minutes = ((seconds % 3600) / 60).to_i
-    secs = (seconds % 60).to_i
-    sprintf("%02d:%02d:%02d", hours, minutes, secs)
+    hours = seconds / 3600
+    minutes = (seconds % 3600) / 60
+    secs = seconds % 60
+    format("%02d:%02d:%02d", hours, minutes, secs)
   end
 end
