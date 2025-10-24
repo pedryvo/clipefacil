@@ -6,6 +6,7 @@
 
 # Ignore bundler config.
 /.bundle
+/vendor
 
 # Ignore all environment files.
 /.env*
@@ -32,4 +33,33 @@
 
 # Ignore key files for decrypting credentials and more.
 /config/*.key
+
+# Ignore IDE and OS specific files
+.DS_Store
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.vim
+.project
+.classpath
+.c9
+*.launch
+.settings/
+*.sublime-workspace
+
+# Ignore Python cache and virtual environments
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.Python
+env/
+venv/
+.venv
+
+# Ignore downloaded videos (keep only generated sub-clips in repo)
+/tmp/downloads/*
+!/tmp/downloads/.keep
 
