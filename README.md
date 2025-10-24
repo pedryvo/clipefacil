@@ -149,6 +149,143 @@ ollama pull mistral       # Alternativa mais rápida
 ollama pull neural-chat   # Alternativa leve
 ```
 
+## 📁 Estrutura de Pastas e Binários
+
+### ⚠️ Importante: O que Vai no Git vs. O que Não Vai
+
+**Este projeto APENAS versiona código-fonte (.rb, .py, .html, .css, etc).** Binários e arquivos gerados são ignorados.
+
+### Estrutura de Pastas e O Que Cada Uma Contém
+
+```
+clipefacil/
+│
+├── app/                              # 📝 Código Rails (no Git)
+│   ├── controllers/
+│   ├── jobs/
+│   ├── models/
+│   ├── services/                     # VideoProcessingService, OllamaService
+│   ├── views/
+│   └── helpers/
+│
+├── lib/
+│   ├── python/                       # 📝 Scripts Python (no Git)
+│   │   ├── crop_16_9_with_faces.py   # Cropping inteligente
+│   │   ├── face_detection.py         # Detecção de rostos
+│   │   ├── yt_dlp_downloader.py      # Download do YouTube
+│   │   ├── haarcascade_frontalface_default.xml  # Modelo XML (no Git)
+│   │   └── [outros scripts .py]
+│   └── tasks/                        # 📝 Rake tasks
+│
+├── config/
+│   ├── initializers/
+│   │   └── python.rb                 # 📝 Config do Python (no Git)
+│   ├── environments/
+│   └── routes.rb                     # 📝 Rotas (no Git)
+│
+├── db/
+│   └── migrate/                      # 📝 Migrations (no Git)
+│
+├── public/
+│   ├── icon.png                      # 📝 Ícone da app (no Git, pequeno)
+│   └── assets/
+│
+├── tmp/
+│   ├── downloads/                    # 📥 Vídeos baixados (NÃO no Git)
+│   │   ├── video_*.mp4               # Vídeos originais do YouTube
+│   │   ├── *-1.mp4                   # Sub-clips gerados
+│   │   └── cropped-*.mp4             # Versão 9:16 do vídeo completo
+│   │
+│   ├── frames/                       # 📥 Frames extraídos (NÃO no Git)
+│   │   └── *.jpg                     # Frames para face detection
+│   │
+│   └── *.json                        # 📥 Transcrições (NÃO no Git)
+│
+├── vendor/
+│   ├── bin/
+│   │   └── yt-dlp                    # 📥 Binário (NÃO no Git)
+│   │
+│   ├── models/                       # 📥 Modelos ML (NÃO no Git)
+│   │   ├── ggml-base.bin             # Whisper base model (~140 MB)
+│   │   ├── phi-2.Q2_K.gguf           # Modelo quantizado (~2.3 GB)
+│   │   └── [outros modelos]
+│   │
+│   └── javascript/
+│
+├── storage/
+│   ├── development.sqlite3           # 📥 Banco de dados (NÃO no Git)
+│   └── test.sqlite3                  # 📥 Banco de testes (NÃO no Git)
+│
+├── Gemfile                           # 📝 Dependências Ruby (no Git)
+├── Gemfile.lock                      # 📝 Versões fixas (no Git)
+├── Rakefile                          # 📝 Rake config (no Git)
+├── Dockerfile                        # 📝 Container (no Git)
+├── .env                              # ⚠️ Config local (NÃO no Git)
+├── README.md                         # 📝 Documentação (no Git)
+└── .gitignore                        # 📝 Regras Git (no Git)
+
+```
+
+### 📊 Resumo: O Que Vai no Git
+
+| Tipo | Extensões | Exemplo | Git? |
+|------|-----------|---------|------|
+| **Código Rails** | .rb | controllers, models, services | ✅ SIM |
+| **Scripts Python** | .py | yt_dlp_downloader.py, face_detection.py | ✅ SIM |
+| **Configurações** | .yml, .rb | config/routes.rb, config/initializers/ | ✅ SIM |
+| **Migrations** | .rb | db/migrate/*.rb | ✅ SIM |
+| **Dependências** | Gemfile, Gemfile.lock | Gemfile | ✅ SIM |
+| **Templates** | .html.erb, .json.jbuilder | app/views/ | ✅ SIM |
+| **Estilos** | .css, .scss | app/assets/stylesheets/ | ✅ SIM |
+| **Documentação** | .md | README.md | ✅ SIM |
+| **Modelo XML pequeno** | .xml | haarcascade_frontalface_default.xml (~910 KB) | ✅ SIM |
+
+### ❌ Resumo: O Que NÃO Vai no Git
+
+| Tipo | Extensões | Tamanho | Motivo |
+|------|-----------|--------|--------|
+| **Vídeos baixados** | .mp4, .wav | 50-500 MB | Muito grande |
+| **Modelos ML grandes** | .bin, .gguf, .pt | 140 MB - 2.3 GB | Muito grande |
+| **Banco de dados** | .sqlite3 | Variável | Gerado localmente |
+| **Cache Python** | __pycache__, .pyc | Variável | Temporário |
+| **Logs** | .log | Variável | Gerado |
+| **Frames temporários** | .jpg, .png | Variável | Temporário |
+| **Ambiente Python** | venv/, env/ | Variável | Local |
+| **Binários compilados** | .bin, yt-dlp | Variável | Sistema específico |
+
+### 📥 Como Baixar os Binários/Modelos Depois do Clone
+
+```bash
+# 1. Clonar código
+git clone <repo-url>
+cd clipefacil
+
+# 2. Instalar dependências Ruby
+bundle install
+
+# 3. Instalar dependências Python
+pip install openai-whisper opencv-python yt-dlp
+
+# 4. Baixar modelos Whisper (automático na primeira execução)
+whisper --model base --language pt test.mp3
+
+# 5. Setup Ollama e puxar modelos (em outro terminal)
+ollama serve
+ollama pull llama2
+
+# 6. Criar banco de dados (gerado automaticamente)
+rails db:create db:migrate
+
+# 7. Pronto para usar!
+```
+
+### 🔒 Arquivos Sensíveis NÃO Versionados
+
+- `.env` - Variáveis de ambiente locais
+- `config/credentials.yml.enc` - Chaves criptografadas (use este para produção)
+- `storage/` - Dados do usuário
+- `tmp/` - Arquivos temporários
+
 ## 🛠️ Instalação de Dependências
 
 ### 1. Ruby (3.4+)
